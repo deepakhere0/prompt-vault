@@ -292,25 +292,49 @@
     }
 
     shadow.getElementById('insert').addEventListener('click', doInsert);
-    shadow.getElementById('cancel').addEventListener('click', closeVariableModal);
-    shadow.getElementById('ov').addEventListener('click', (e) => {
-      if (e.target === shadow.getElementById('ov')) closeVariableModal();
-    });
 
-    shadow.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.stopPropagation(); closeVariableModal(); }
+    // Block ALL keyboard events from reaching the site while modal is open.
+    // ChatGPT/Claude have capture-phase listeners that steal keystrokes.
+    function trapKey(e) {
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape') { e.preventDefault(); cleanupAndClose(); }
       if (e.key === 'Enter') {
         e.preventDefault();
-        // e.target is reliable inside a shadow root listener (no retargeting).
-        const idx = inputs.indexOf(e.target);
+        const idx = inputs.indexOf(shadow.activeElement);
         if (idx >= 0 && idx < inputs.length - 1) inputs[idx + 1].focus();
         else doInsert();
       }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const idx = inputs.indexOf(shadow.activeElement);
+        const next = e.shiftKey ? idx - 1 : idx + 1;
+        if (next >= 0 && next < inputs.length) inputs[next].focus();
+      }
+    }
+    function trapKeypress(e) { e.stopImmediatePropagation(); }
+    document.addEventListener('keydown',  trapKey,      true);
+    document.addEventListener('keypress', trapKeypress, true);
+
+    function cleanupAndClose() {
+      document.removeEventListener('keydown',  trapKey,      true);
+      document.removeEventListener('keypress', trapKeypress, true);
+      closeVariableModal();
+    }
+    shadow.getElementById('cancel').addEventListener('click', cleanupAndClose);
+    shadow.getElementById('ov').addEventListener('click', (e) => {
+      if (e.target === shadow.getElementById('ov')) cleanupAndClose();
     });
 
     document.body.appendChild(host);
     activeModal = host;
-    requestAnimationFrame(() => { if (inputs[0]) inputs[0].focus(); });
+
+    // Retry focus — sites like Claude/ChatGPT steal focus back after rAF.
+    function focusFirst() { if (inputs[0]) inputs[0].focus(); }
+    requestAnimationFrame(() => {
+      focusFirst();
+      setTimeout(focusFirst, 80);
+      setTimeout(focusFirst, 200);
+    });
   }
 
   function closeVariableModal() {
