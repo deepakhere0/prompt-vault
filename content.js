@@ -215,130 +215,131 @@
   }
 
   // ── Variable modal ────────────────────────────────────────────────────────
-  // onInsert(finalText) — optional. If omitted, calls inject(el, token, finalText).
+  // Uses a plain <dialog> element so the browser itself manages focus trapping —
+  // no shadow DOM, no fighting site focus-management code.
 
   function showVariableModal(el, token, body, vars, onInsert) {
     closeVariableModal();
 
-    const host = document.createElement('div');
-    host.id = '__pv-var-modal';
-    host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
+    const dlg = document.createElement('dialog');
+    dlg.id = '__pv-var-modal';
+    dlg.setAttribute('style', [
+      'position:fixed','inset:0','margin:auto',
+      'width:min(460px,90vw)','border:1px solid #2e2e3a','border-radius:14px',
+      'padding:24px','background:#1c1c24','color:#e8e8f0',
+      'display:flex','flex-direction:column','gap:13px',
+      'font-family:system-ui,-apple-system,sans-serif',
+      'z-index:2147483647','box-shadow:0 20px 60px rgba(0,0,0,.8)',
+    ].join(';'));
 
-    const shadow = host.attachShadow({ mode: 'closed' });
-    shadow.innerHTML = `
-      <style>
-        .overlay {
-          position:fixed; inset:0;
-          background:rgba(0,0,0,0.62);
-          display:flex; align-items:center; justify-content:center;
-          pointer-events:all;
-          font-family:system-ui,-apple-system,sans-serif;
-        }
-        .modal {
-          background:#1c1c24; border:1px solid #2e2e3a; border-radius:14px;
-          padding:24px; min-width:320px; max-width:460px; width:90vw;
-          color:#e8e8f0; display:flex; flex-direction:column; gap:13px;
-        }
-        h3 { font-size:0.95rem; font-weight:700; color:#7cf7d4; margin:0; }
-        label { display:flex; flex-direction:column; gap:4px; font-size:0.78rem; color:#7878a0; }
-        input {
-          background:#121217; border:1px solid #2e2e3a; border-radius:6px;
-          color:#e8e8f0; font-size:0.88rem; padding:8px 10px; outline:none;
-          transition:border-color 150ms;
-        }
-        input:focus { border-color:#3a7a67; }
-        input::placeholder { color:#7878a0; }
-        .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:4px; }
-        .btn-p {
-          background:#7cf7d4; color:#0d1614; border:none; border-radius:6px;
-          padding:8px 18px; font-weight:600; font-size:0.85rem; cursor:pointer;
-        }
-        .btn-g {
-          background:transparent; color:#7878a0; border:1px solid #2e2e3a;
-          border-radius:6px; padding:7px 14px; font-size:0.85rem; cursor:pointer;
-        }
-        .btn-p:hover { opacity:0.85; }
-        .btn-g:hover { border-color:#3a7a67; color:#e8e8f0; }
-      </style>
-      <div class="overlay" id="ov">
-        <div class="modal" role="dialog" aria-modal="true">
-          <h3>Fill in variables</h3>
-          <div id="fields"></div>
-          <div class="actions">
-            <button class="btn-g" id="cancel">Cancel</button>
-            <button class="btn-p" id="insert">Insert</button>
-          </div>
-        </div>
-      </div>`;
+    // Backdrop via ::backdrop (native dialog)
+    const style = document.createElement('style');
+    style.textContent = `
+      #__pv-var-modal::backdrop { background: rgba(0,0,0,0.62); }
+      #__pv-var-modal h3  { font-size:.95rem;font-weight:700;color:#7cf7d4;margin:0; }
+      #__pv-var-modal label { display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:#7878a0; }
+      #__pv-var-modal input {
+        background:#121217;border:1px solid #2e2e3a;border-radius:6px;
+        color:#e8e8f0;font-size:.88rem;padding:8px 10px;outline:none;
+        transition:border-color 150ms;width:100%;box-sizing:border-box;
+      }
+      #__pv-var-modal input:focus { border-color:#3a7a67; }
+      #__pv-var-modal input::placeholder { color:#7878a0; }
+      #__pv-var-modal .pv-actions { display:flex;justify-content:flex-end;gap:8px;margin-top:4px; }
+      #__pv-var-modal .pv-btn-p {
+        background:#7cf7d4;color:#0d1614;border:none;border-radius:6px;
+        padding:8px 18px;font-weight:600;font-size:.85rem;cursor:pointer;
+      }
+      #__pv-var-modal .pv-btn-g {
+        background:transparent;color:#7878a0;border:1px solid #2e2e3a;
+        border-radius:6px;padding:7px 14px;font-size:.85rem;cursor:pointer;
+      }
+      #__pv-var-modal .pv-btn-p:hover { opacity:.85; }
+      #__pv-var-modal .pv-btn-g:hover { border-color:#3a7a67;color:#e8e8f0; }
+    `;
+    document.head.appendChild(style);
+
+    const h3 = document.createElement('h3');
+    h3.textContent = 'Fill in variables';
+    dlg.appendChild(h3);
 
     const inputs = [];
-    const fieldsEl = shadow.getElementById('fields');
     for (const v of vars) {
       const lbl = document.createElement('label');
       lbl.textContent = v;
       const inp = document.createElement('input');
       inp.type = 'text'; inp.placeholder = v; inp.dataset.v = v;
-      lbl.appendChild(inp); fieldsEl.appendChild(lbl); inputs.push(inp);
+      lbl.appendChild(inp);
+      dlg.appendChild(lbl);
+      inputs.push(inp);
     }
+
+    const actions = document.createElement('div');
+    actions.className = 'pv-actions';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'pv-btn-g'; cancelBtn.textContent = 'Cancel';
+    const insertBtn = document.createElement('button');
+    insertBtn.className = 'pv-btn-p'; insertBtn.textContent = 'Insert';
+    actions.appendChild(cancelBtn);
+    actions.appendChild(insertBtn);
+    dlg.appendChild(actions);
 
     function doInsert() {
       const vals = {};
       inputs.forEach((i) => { vals[i.dataset.v] = i.value; });
       const finalText = substituteVariables(body, vals);
-      closeVariableModal();
+      cleanupAndClose();
       el.focus();
       if (typeof onInsert === 'function') onInsert(finalText);
       else inject(el, token, finalText);
     }
 
-    shadow.getElementById('insert').addEventListener('click', doInsert);
+    function cleanupAndClose() {
+      document.removeEventListener('keydown', trapKey, true);
+      dlg.close();
+      dlg.remove();
+      style.remove();
+      activeModal = null;
+    }
 
-    // Block ALL keyboard events from reaching the site while modal is open.
-    // ChatGPT/Claude have capture-phase listeners that steal keystrokes.
+    // Trap keydown so site handlers don't interfere inside the dialog.
     function trapKey(e) {
+      if (!inputs.includes(document.activeElement)) return;
       e.stopImmediatePropagation();
-      if (e.key === 'Escape') { e.preventDefault(); cleanupAndClose(); }
-      if (e.key === 'Enter') {
+      if (e.key === 'Escape')  { e.preventDefault(); cleanupAndClose(); }
+      if (e.key === 'Enter')   {
         e.preventDefault();
-        const idx = inputs.indexOf(shadow.activeElement);
+        const idx = inputs.indexOf(document.activeElement);
         if (idx >= 0 && idx < inputs.length - 1) inputs[idx + 1].focus();
         else doInsert();
       }
       if (e.key === 'Tab') {
         e.preventDefault();
-        const idx = inputs.indexOf(shadow.activeElement);
+        const idx = inputs.indexOf(document.activeElement);
         const next = e.shiftKey ? idx - 1 : idx + 1;
         if (next >= 0 && next < inputs.length) inputs[next].focus();
       }
     }
-    function trapKeypress(e) { e.stopImmediatePropagation(); }
-    document.addEventListener('keydown',  trapKey,      true);
-    document.addEventListener('keypress', trapKeypress, true);
+    document.addEventListener('keydown', trapKey, true);
 
-    function cleanupAndClose() {
-      document.removeEventListener('keydown',  trapKey,      true);
-      document.removeEventListener('keypress', trapKeypress, true);
-      closeVariableModal();
-    }
-    shadow.getElementById('cancel').addEventListener('click', cleanupAndClose);
-    shadow.getElementById('ov').addEventListener('click', (e) => {
-      if (e.target === shadow.getElementById('ov')) cleanupAndClose();
-    });
+    insertBtn.addEventListener('click', doInsert);
+    cancelBtn.addEventListener('click', cleanupAndClose);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) cleanupAndClose(); });
 
-    document.body.appendChild(host);
-    activeModal = host;
-
-    // Retry focus — sites like Claude/ChatGPT steal focus back after rAF.
-    function focusFirst() { if (inputs[0]) inputs[0].focus(); }
-    requestAnimationFrame(() => {
-      focusFirst();
-      setTimeout(focusFirst, 80);
-      setTimeout(focusFirst, 200);
-    });
+    document.body.appendChild(dlg);
+    activeModal = dlg;
+    dlg.showModal();                     // native <dialog> — browser handles focus trap
+    if (inputs[0]) inputs[0].focus();
   }
 
   function closeVariableModal() {
-    if (activeModal) { activeModal.remove(); activeModal = null; }
+    if (activeModal) {
+      try { activeModal.close(); } catch {}
+      activeModal.remove();
+      activeModal = null;
+      const s = document.getElementById('__pv-var-modal-style');
+      if (s) s.remove();
+    }
   }
 
   // ── Shortcut keydown handler ──────────────────────────────────────────────
