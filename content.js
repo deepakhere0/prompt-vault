@@ -158,7 +158,10 @@
     const lines = text.split('\n');
     if (!document.execCommand('insertText', false, lines[0])) return false;
     for (let i = 1; i < lines.length; i++) {
-      document.execCommand('insertParagraph');
+      // insertParagraph on Claude (ProseMirror) adds an extra blank paragraph;
+      // using \n via insertText avoids that double-spacing.
+      const inserted = document.execCommand('insertText', false, '\n');
+      if (!inserted) document.execCommand('insertParagraph');
       if (lines[i] !== '') document.execCommand('insertText', false, lines[i]);
     }
     return true;
@@ -959,9 +962,10 @@
   // Best-effort auto-send: tries common submit button selectors across all five sites.
   function autoSendInput(el) {
     const selectors = [
-      '[data-testid="send-button"]',   // ChatGPT
-      'button[aria-label*="Send"]',    // Claude
-      'button[aria-label*="send"]',    // Gemini (lowercase)
+      '[data-testid="send-button"]',         // ChatGPT
+      'button[aria-label*="Send"]',          // Claude (capital S)
+      'button[data-testid="send-button"]',   // Claude (alternate)
+      'button[aria-label*="send"]',          // Gemini (lowercase)
       'button[type="submit"]',
     ];
     for (const sel of selectors) {
