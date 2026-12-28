@@ -221,6 +221,16 @@
   function showVariableModal(el, token, body, vars, onInsert) {
     closeVariableModal();
 
+    // Save caret state NOW before focus moves to dialog — restored in doInsert.
+    let savedRange = null;
+    let savedSel   = null;
+    if (isTextareaEl(el)) {
+      savedSel = { start: el.selectionStart, end: el.selectionEnd };
+    } else if (isContentEditableEl(el)) {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) savedRange = sel.getRangeAt(0).cloneRange();
+    }
+
     const dlg = document.createElement('dialog');
     dlg.id = '__pv-var-modal';
     dlg.setAttribute('style', [
@@ -290,6 +300,13 @@
       const finalText = substituteVariables(body, vals);
       cleanupAndClose();
       el.focus();
+      // Restore caret so the token is still at the right position for replacement.
+      if (savedSel && isTextareaEl(el)) {
+        el.setSelectionRange(savedSel.start, savedSel.end);
+      } else if (savedRange && isContentEditableEl(el)) {
+        const sel = window.getSelection();
+        if (sel) { sel.removeAllRanges(); sel.addRange(savedRange); }
+      }
       if (typeof onInsert === 'function') onInsert(finalText);
       else inject(el, token, finalText);
     }
